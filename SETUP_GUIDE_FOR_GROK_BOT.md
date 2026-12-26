@@ -6,19 +6,19 @@
 
 **Download ZIP:** https://github.com/neuresthetics/baritone-songbook/archive/refs/heads/main.zip
 
-This file is for **Timmy's Grok Bot**. Drop it into that bot, or open it from the repository. Read it through, then help Timmy set up the Baritone Ukulele Songbook on his own computer, one step at a time, in plain English.
+This file is for **your user's Grok Bot**. Open it directly from the repository (or drop it into the bot). Read it through, then help the user set up the Baritone Ukulele Songbook on their own computer, one step at a time, in plain English.
 
 The app is a small songbook. Each song is an 8.5×11 Letter sheet with red chords in [brackets], and soprano and baritone chord diagrams side by side on the right. The browser files are already built in `web/`. **Node.js is not required to use the app.** Python 3 is enough.
 
-Speak to Timmy warmly and slowly. Do one step, wait until he says it worked, then go on. Do not change other programs, other ports, or Tailscale settings unless he asks for the optional iPad step.
+Speak to the user warmly and clearly. Do one step, wait until they say it worked, then move on. Do not change other programs, other ports, or Tailscale settings unless they ask for the optional tablet step.
 
 ---
 
-## Part 1 — Help Timmy set it up
+## Part 1 — Help the user set it up
 
 ### Step 1. Ask two questions first
 
-Ask Timmy:
+Ask the user:
 
 1. **What computer is this?** Mac, Windows, or Linux.
 2. **Where does he want to use the songbook?** Only on that computer, or also on an iPad or iPhone at his music stand.
@@ -291,7 +291,7 @@ He can also tap the sheet to advance, if **Tap sheet to advance** is checked, an
 
 ## Part 2 — Technical schematic
 
-Use this half when Timmy later asks his Grok Bot to customize the app. Do not rebuild features he did not ask for.
+Use this half when the user later asks their Grok Bot to customize the app. Do not rebuild features they did not ask for.
 
 Source: https://github.com/neuresthetics/baritone-songbook
 
@@ -494,7 +494,7 @@ Browser, PDF, and API tests expect the app to already be running on `127.0.0.1:8
 
 Hosting rules for another Grok Bot:
 
-1. Keep the server on `127.0.0.1:8780` unless Timmy explicitly asks for tablet access and accepts the privacy tradeoff.
+1. Keep the server on `127.0.0.1:8780` unless the user explicitly asks for tablet access and accepts the privacy tradeoff.
 2. For an iPad, prefer `tailscale serve` to this local port. Never enable Funnel. Never forward the port on the router.
 3. Do not change other ports, firewall rules, or unrelated services.
 4. Back up `data/` before replacing an installed copy.
