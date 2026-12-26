@@ -1,0 +1,16 @@
+{
+  "name": "baritone-songbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.jsx --bundle --minify --target=safari15 --jsx=automatic --jsx-import-source=preact --loader:.ttf=base64 --alias:html2canvas=./src/empty.js --alias:dompurify=./src/empty.js --alias:canvg=./src/empty.js --outfile=web/app.js && cp src/index.html src/style.css web/"
+  },
+  "dependencies": {
+    "jspdf": "^4.2.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}

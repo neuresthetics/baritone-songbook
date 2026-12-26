@@ -1,0 +1,24 @@
+// Starts from an existing install holding only an edited The Dance, then checks Amazing Grace.
+import { chromium } from 'playwright-core'; import assert from 'node:assert/strict';
+import { THE_DANCE, AMAZING_GRACE } from '../src/songs.js';
+const U = 'http://127.0.0.1:8780/', H = { 'X-Songbook': '1' };
+const put = (s) => fetch(U + 'api/songs/' + s.id, { method: 'PUT', headers: H, body: JSON.stringify(s) });
+const all = async () => (await (await fetch(U + 'api/songs')).json()).songs;
+await put({ ...THE_DANCE, body: 'MY EDIT', updatedAt: 5 });
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const errors = [];
+const open = async () => { const p = await (await b.newContext({ viewport: { width: 1440, height: 1240 } })).newPage(); p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => m.type() === 'error' && errors.push(m.text())); p.on('dialog', (d) => d.accept()); await p.goto(U); await p.waitForSelector('.page'); await p.waitForTimeout(900); return p; };
+const p = await open(); let s = await all();
+assert.deepEqual(s.map((x) => x.id), ['amazing-grace', 'the-dance']); assert.equal(s[1].body, 'MY EDIT'); console.log('ok added to an existing install, edited song untouched');
+await p.click('.songs >> text=Amazing Grace');
+const chords = () => p.$$eval('.page .diagram', (d) => d.map((x) => x.dataset.tuning + ' ' + x.dataset.chord + ' ' + x.dataset.frets));
+const text = await p.$$eval('.page .line', (l) => l.map((x) => x.textContent.trim())); console.log(text.join('\n')); assert.equal(text.length, 16);
+assert.ok((await p.$$eval('.page .line', (l) => l.map((x) => x.getBoundingClientRect().height))).every((h) => h < 28));
+console.log('pages', await p.locator('.page').count());
+const settle = () => p.waitForFunction(() => document.querySelector('.status').textContent === 'Saved');
+const blur = () => p.evaluate(() => document.activeElement.blur());
+await blur(); await p.mouse.move(0, 0); console.log(await chords()); await p.screenshot({ path: 'shots/amazing-grace-dgbe.png' }); await p.screenshot({ path: 'shots/amazing-grace-side-chords.png' });
+await p.click('button:text-is("G-C-E-A")'); await p.waitForTimeout(700); await settle(); await blur(); console.log(await chords()); await p.screenshot({ path: 'shots/amazing-grace-gcea.png' });
+await p.click('button:text-is("C-G-E-A")'); console.log(await chords()); await p.waitForTimeout(700); await settle();
+await put(AMAZING_GRACE); assert.equal((await all())[0].tuning, 'CGEA'); console.log('ok a late starter copy does not replace an edited one');
+await p.click('text="Delete"'); await p.waitForTimeout(900); await open(); assert.deepEqual((await all()).map((x) => x.id), ['the-dance']); console.log('ok stays deleted once deleted');
+assert.deepEqual(errors, []); console.log('ok no page or console errors'); await b.close();

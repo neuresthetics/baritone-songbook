@@ -1,0 +1,8 @@
+node_modules/
+.wklibs/
+shots/
+*.tar.gz
+data/
+__pycache__/
+*.pyc
+.DS_Store
