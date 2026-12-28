@@ -287,6 +287,45 @@ He can also tap the sheet to advance, if **Tap sheet to advance** is checked, an
 - **Left-handed diagrams** and **Finger numbers** are in the editor, under chord diagrams. They apply to every song and every device.
 - **Save as default style** remembers the current fonts and layout. **Reset to default** puts a song back to that style.
 
+### Step 11. Import songs, and bulk-load a collection
+
+- **Import songs…** is at the bottom of the song list. He can also drag files onto the page. Several files at once are fine.
+- ChordPro (`.cho`, `.chopro`, `.crd`, `.pro`), plain text (`.txt`, including chords written above the lyrics), Word (`.docx`), and PDFs with a text layer. A scanned PDF becomes a placeholder song with a note.
+- Songs already there (same title and artist) are left alone unless he chooses to replace them.
+- If he already uses this songbook somewhere else, he can export songs as ChordPro and import them here.
+
+**Run your own copy.** Tell him plainly: the songbook is free, open-source software, and he can fork the repository and run his own copy on his own computer, shared with his own devices over his own Tailscale, with help from his own Grok Bot. The app shows this under **Run your own copy** in the song list and in the **?** help, with links to the repository and this guide.
+
+**Works without Grok Bot.** If he asks whether the songbook keeps working if he stops using Grok Bot: yes. It is a local app with a small Python server. It does not contact Grok Bot or any online service, it bundles everything it needs (including the PDF reader in `web/pdfjs/`), and it works offline. Grok Bot only helps with setup and bulk-loading. The README has install steps for Mac, Windows and Linux that need no bot.
+
+## Bulk-loading an existing music collection
+
+Use this when the user has a folder, a Google Drive, or another song database and wants it all in the songbook. Ask before you start, and back up `data/` first.
+
+1. Gather the files on his computer. From Google Drive or Google Docs, download or export each song as plain text (`.txt`) or Word (`.docx`). Export PDFs as they are, or convert them with `pdftotext -layout` so chords above the lyrics keep their columns.
+2. Convert anything unusual into ChordPro or plain text with chords in [brackets], or with chords on the line above the lyrics.
+3. Load them in one of two ways.
+
+**Inbox folder.** Copy the files into `data/inbox/` (or `SONGBOOK_DATA/inbox/`). They load when the server starts. If it is already running:
+
+```bash
+curl -s -X POST -H "X-Songbook: 1" "http://127.0.0.1:8780/api/import/inbox"
+```
+
+Loaded files move to `data/inbox/imported/`. Files that could not be read move to `data/inbox/imported/failed/`. Inbox PDFs need `pdftotext` (poppler-utils); otherwise use the Import button in the app.
+
+**POST /api/import.** Send a JSON array of native songs, raw ChordPro or text strings, or `{"filename": "...", "text": "..."}` items.
+
+```bash
+curl -s -X POST -H "X-Songbook: 1" -H "Content-Type: application/json" \
+  --data '[{"filename": "kettle.cho", "text": "{title: Kettle Song}\n[C]Boil the [G]water\n"}]' \
+  http://127.0.0.1:8780/api/import
+```
+
+Duplicates (same title and artist) are skipped by default. To replace them, send `{"onDuplicate": "overwrite", "songs": [...]}` or add `?onDuplicate=overwrite`. The reply lists each song as added, overwritten, skipped, or error. Check it and tell the user what happened.
+
+If the open browser does not show the new songs, reload the page.
+
 ---
 
 ## Part 2 — Technical schematic
@@ -302,7 +341,7 @@ flowchart LR
   Browser["Browser on computer, iPad, or phone"]
   Static["web/index.html, web/app.js, web/style.css"]
   API["server.py JSON API"]
-  Data["data/songs, data/trash, data/settings.json"]
+  Data["data/songs, data/trash, data/settings.json, data/inbox"]
   Browser --> Static
   Browser -->|"GET/PUT/DELETE, header X-Songbook: 1 on writes"| API
   API --> Data
@@ -328,7 +367,8 @@ The front end is Preact. Songs are also kept in the browser's localStorage, then
 
 | Path | Role |
 |---|---|
-| `server.py` | Static files plus the JSON API. Binds `127.0.0.1:8780`. |
+| `server.py` | Static files plus the JSON API, bulk import, and the inbox folder. Binds `127.0.0.1:8780`. |
+| `songimport.py` | ChordPro and plain-text parsers for server-side import (same rules as `src/import.js`). Standard library only. |
 | `install.sh` | Optional Linux user-systemd install. Does not touch Tailscale or other ports. |
 | `package.json`, `package-lock.json` | Build scripts and dependencies (Preact, jsPDF, esbuild). |
 | `src/main.jsx` | App shell, song list, filters, favourites, editor, Find & Replace, export menu, shortcuts, tablet drawers. |
@@ -338,11 +378,15 @@ The front end is Preact. Songs are also kept in the browser's localStorage, then
 | `src/store.js` | localStorage plus sync with the server. |
 | `src/pdf.js` | Vector Letter PDF and lyrics-only PDF. |
 | `src/export.js` | ChordPro, lyrics-only text, download or share. |
+| `src/import.js` | ChordPro, plain-text and chords-above parsers for Import in the browser. |
+| `src/pdftext.js` | Reads PDF text (pdf.js, lazy-loaded from `web/pdfjs/`) and Word .docx text in the browser. |
+| `web/pdfjs/` | Bundled pdf.js library and worker, plus its Apache-2.0 license. Loaded only when a PDF is imported. |
 | `src/device.js` | Detects touch devices, including iPads that report themselves as Macs. |
 | `src/style.css`, `src/index.html` | Styles and page shell. Copied into `web/` by the build. |
 | `src/fonts/` | Embedded sans fonts for PDF, plus the DejaVu license. |
 | `src/empty.js` | Empty stand-in so unused jsPDF extras are not bundled. |
 | `web/` | Pre-built app the server actually serves. |
+| `data/inbox/` | Drop folder for bulk import. Loaded files move to `data/inbox/imported/`. |
 | `tests/` | Unit, API, browser, PDF, tablet, and install checks. |
 | `ozbcoz_feature_catalog.md` | Reference comparison only. |
 | `SETUP_GUIDE_FOR_GROK_BOT.md` | This guide. |
@@ -413,12 +457,14 @@ The server listens on `127.0.0.1:8780` only.
 | DELETE | `/api/songs/<id>` | `X-Songbook: 1` | Moves the song to trash. `{"ok": true}`. |
 | GET | `/api/settings` | none | `{"settings": {...}}` or `{"settings": null}` |
 | PUT | `/api/settings` | `X-Songbook: 1` | Saves settings. `400` if invalid. `403` if the header is missing. |
+| POST | `/api/import` | `X-Songbook: 1` | Bulk import. JSON array of native songs, raw ChordPro/text, or `{"filename", "text"}`. Duplicates (title + artist) skipped, or replaced with `onDuplicate: "overwrite"`. Returns per-song results. |
+| POST | `/api/import/inbox` | `X-Songbook: 1` | Imports `data/inbox/` now and moves files to `data/inbox/imported/`. |
 
 `X-Songbook: 1` is a CSRF check. A page on another site cannot send that header unless this server allows it, and it never does.
 
-A song PUT must be a JSON object whose `id` matches the URL, with string `title`, `artist`, `body`, and `tuning`, and an object `style`. Body limit is 1,000,000 bytes. Settings limit is 100,000 bytes.
+A song PUT must be a JSON object whose `id` matches the URL, with string `title`, `artist`, `body`, and `tuning`, and an object `style`. Body limit is 1,000,000 bytes. Settings limit is 100,000 bytes. Import limit is 50,000,000 bytes.
 
-Static files: `/`, `/index.html`, `/app.js`, `/style.css`. Responses use ETags and gzip when the browser asks.
+Static files: `/`, `/index.html`, `/app.js`, `/style.css`, `/pdfjs/pdf.min.mjs`, `/pdfjs/pdf.worker.min.mjs`, `/pdfjs/LICENSE.txt`. Responses use ETags and gzip when the browser asks.
 
 ### Chord and diagram engine
 
@@ -485,7 +531,8 @@ npm run build
 Unit tests:
 
 ```bash
-node --test tests/music.test.mjs tests/phase1.test.mjs
+node --test tests/music.test.mjs tests/phase1.test.mjs tests/import.test.mjs tests/roundtrip.test.mjs
+python3 tests/import_api.py
 ```
 
 Browser, PDF, and API tests expect the app to already be running on `127.0.0.1:8780`, and the browser tests use Playwright. Do not start a second server on a port that is already in use. Do not stop or reconfigure other services.

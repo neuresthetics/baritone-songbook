@@ -18,7 +18,7 @@ fi
 if [ -e "$DEST" ] && [ ! -e "$DEST/.baritone-songbook" ]; then echo "$DEST already exists and is not this app, so nothing was changed."; exit 1; fi
 mkdir -p "$DEST" "$(dirname "$UNITFILE")"
 touch "$DEST/.baritone-songbook"
-if [ "$SRC" != "$DEST" ]; then rm -rf "$DEST/web" "$DEST/src"; cp -r "$SRC"/{server.py,web,src,package.json,package-lock.json,install.sh} "$DEST/"; fi
+if [ "$SRC" != "$DEST" ]; then rm -rf "$DEST/web" "$DEST/src"; cp -r "$SRC"/{server.py,songimport.py,web,src,package.json,package-lock.json,install.sh} "$DEST/"; fi
 cat > "$UNITFILE" <<EOF
 [Unit]
 Description=Baritone Songbook (127.0.0.1:8780)

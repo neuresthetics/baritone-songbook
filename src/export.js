@@ -10,6 +10,13 @@ export const chordPro = (song) => {
   if (song.key) out.push('{key: ' + song.key + '}');
   const tab = tabFor(song).trim();
   if (tab) out.push('', '{start_of_tab}', tab, '{end_of_tab}');
+  // Everything else the song keeps (tuning, its own tabs, the written intro melody, style, favourite), so Import can restore the identical song.
+  // Other ChordPro programs ignore directives they do not know.
+  const meta = { v: 1, tuning: song.tuning || 'DGBE', tabs: song.tabs || {} };
+  if (song.intro) meta.intro = song.intro;
+  if (song.style) meta.style = song.style;
+  if (song.favorite) meta.favorite = true;
+  out.push('{x_songbook: ' + encodeURIComponent(JSON.stringify(meta)) + '}');
   out.push('', song.body.replace(/\s+$/, ''));
   return out.join('\n') + '\n';
 };

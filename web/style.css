@@ -101,3 +101,30 @@ html,body,#app{height:auto}body{position:static;overflow:visible;background:#fff
 .scaled{width:auto!important;height:auto!important;overflow:visible;margin:0}.pages{transform:none!important}
 .page{margin:0;box-shadow:none;height:10.99in;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}.page:last-child{break-after:auto}
 }
+
+button.link{border:0;background:none;padding:2px 0;min-height:28px;color:var(--go);text-decoration:underline;font-size:13px;text-align:left}
+.left .importbtn{border-style:dashed}
+.left .drop{margin:-4px 0 0;font-size:12px}
+.left .ownlink{align-self:flex-start}
+.dropzone{position:fixed;inset:0;z-index:20;background:#1f5c4acc;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:20px}
+.dropzone>div{border:3px dashed #fff;border-radius:14px;color:#fff;font-size:22px;font-weight:600;text-align:center;padding:36px 44px;background:#1f5c4a}
+.dropzone small{font-size:14px;font-weight:400}
+.modal-back{position:fixed;inset:0;z-index:30;background:#0006;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:10px;box-shadow:0 8px 30px #0005;width:min(560px,100%);max-height:90vh;max-height:90dvh;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.modal h2{font-size:20px}
+.modal p{margin:0}
+.importsum{font-weight:600}
+.importlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;max-height:45vh;overflow:auto}
+.importlist li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.importlist li:last-child{border-bottom:0}
+.impstat{font-weight:700;font-size:13px}
+.imp.added .impstat{color:var(--go)}.imp.overwritten .impstat{color:#8a5a00}.imp.skipped .impstat{color:var(--soft)}.imp.error .impstat{color:#8c1d0a}
+.imptitle small{color:var(--soft)}
+.modal .hint button.link{display:inline;font-size:13px}
+.modalbtns{margin-top:4px}
+.owncopy{font-size:13px;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:auto}
+.owncopy p{margin:0}
+.owncopy a{color:var(--go)}
+.shortcuts .owncopy{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.shortcuts{width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 170px);overflow:auto}
+.modal .owncopy{font-size:14px}

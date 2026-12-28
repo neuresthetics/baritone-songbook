@@ -7,6 +7,8 @@ import { exportPdf, makeLyricsPdf, lyricsPdfName } from './pdf.js';
 import { chordPro, lyricsOnly, uniqueChords, fileBase, saveFile } from './export.js';
 import { store, prefs, pull, flush } from './store.js';
 import { Sheet, PAGE, tabFor } from './Sheet.jsx';
+import { parseFile, extOf, decodeText } from './import.js';
+import { pdfText, docxText } from './pdftext.js';
 
 const FONTS = ['Verdana', 'Arial', 'Helvetica', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Courier New'];
 const usePref = (k, d) => { const [v, s] = useState(() => prefs.get(k, d)); return [v, (n) => { s(n); prefs.set(k, n); }]; };
@@ -20,7 +22,7 @@ function Heart({ song, where, toggle }) {
   return <button class={'heart' + (on ? ' on' : '')} aria-pressed={on} aria-label={(on ? 'Remove ' : 'Add ') + (song.title || 'Untitled') + (on ? ' from favourites' : ' to favourites')} title={on ? 'Favourite' : 'Add to favourites'} onClick={(e) => { e.stopPropagation(); toggle(song); if (e.detail) e.currentTarget.blur(); }}>{on ? '\u2665' : '\u2661'}</button>;
 }
 
-function Picker({ songs, id, pick, add, copy, del, toggleFav }) {
+function Picker({ songs, id, pick, add, copy, del, toggleFav, importFiles, own }) {
   const [q, setQ] = useState('');
   const [key, setKey] = usePref('filterKey', ''), [max, setMax] = usePref('filterMax', ''), [sort, setSort] = usePref('sort', 'title');
   const [favOnly, setFavOnly] = usePref('favOnly', false);
@@ -58,6 +60,9 @@ function Picker({ songs, id, pick, add, copy, del, toggleFav }) {
       </ul>
       <button class="main" onClick={add}>New song</button>
       <div class="pair"><button onClick={copy} disabled={!id}>Duplicate</button><button onClick={del} disabled={!id}>Delete</button></div>
+      <button class="importbtn" onClick={importFiles}>Import songs…</button>
+      <p class="hint drop">Or drag ChordPro, text, PDF or Word files onto this list.</p>
+      <button class="link ownlink" onClick={own}>Run your own copy</button>
     </nav>
   );
 }
@@ -282,7 +287,7 @@ function Preview({ song, toggleFav }) {
         <label class="check"><input type="checkbox" checked={tap} onChange={(e) => { setTap(e.target.checked); e.target.blur(); }} />Tap sheet to advance</label>
         <span class="zoom"><button aria-label="Smaller sheet" onClick={act(() => setZoom(Math.max(0.5, +(zoom - 0.1).toFixed(1))))}>{'\u2212'}</button><button aria-label="Fit sheet to width" onClick={act(() => setZoom(1))}>{zoom === 1 ? 'Fit' : Math.round(zoom * 100) + '%'}</button><button aria-label="Larger sheet" onClick={act(() => setZoom(Math.min(2, +(zoom + 0.1).toFixed(1))))}>+</button>
           <span class="help"><button aria-label="Keyboard and foot-pedal shortcuts" aria-expanded={help} onClick={() => setHelp(!help)}>?</button>
-            {help && <div class="menu shortcuts" role="dialog" aria-label="Keyboard and foot-pedal shortcuts"><b>Keyboard &amp; foot pedal</b><dl>{SHORTCUTS.map(([k, d]) => [<dt>{k}</dt>, <dd>{d}</dd>])}</dl><small>Pedals that send these keys work too. Keys are ignored while typing.</small></div>}</span></span>
+            {help && <div class="menu shortcuts" role="dialog" aria-label="Keyboard and foot-pedal shortcuts"><b>Keyboard &amp; foot pedal</b><dl>{SHORTCUTS.map(([k, d]) => [<dt>{k}</dt>, <dd>{d}</dd>])}</dl><small>Pedals that send these keys work too. Keys are ignored while typing.</small><RunOwnCopy /></div>}</span></span>
       </div>
       {pdf === 'failed' && <p class="problem" role="alert">The file could not be made. Use Print instead, or try again.</p>}
       <div class={'viewport' + (tap ? ' tap' : '')} ref={box} onPointerDown={(e) => { motion.down = { x: e.clientX, y: e.clientY }; }} onWheel={() => { motion.glide = null; }} onClick={click}>
@@ -290,6 +295,98 @@ function Preview({ song, toggleFav }) {
       </div>
       <textarea id="chordpro" name="chordpro" class="chordpro" hidden aria-hidden="true" readOnly tabIndex={-1} value={chordPro(song)} />
     </main>
+  );
+}
+
+const REPO = 'https://github.com/neuresthetics/baritone-songbook';
+const GUIDE = 'https://github.com/neuresthetics/baritone-songbook/blob/main/SETUP_GUIDE_FOR_GROK_BOT.md';
+const ACCEPT = '.cho,.chopro,.crd,.pro,.chordpro,.txt,.text,.md,.pdf,.docx,text/plain,application/pdf';
+const dupKey = (s) => String(s.title || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + '\u0000' + String(s.artist || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const slugId = (title, taken) => {
+  const base = String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56).replace(/-+$/, '') || 'song';
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = base + '-' + n;
+  taken.add(id);
+  return id;
+};
+
+// Reads one picked or dropped file and returns parsed songs.
+async function readSongFile(file) {
+  const ext = extOf(file.name);
+  const buf = await file.arrayBuffer();
+  if (ext === 'pdf') return parseFile(file.name, await pdfText(buf), { pdf: true });
+  if (ext === 'docx') return parseFile(file.name, await docxText(buf));
+  if (['zip', 'doc', 'pages', 'png', 'jpg', 'jpeg'].includes(ext)) throw new Error('not a song file this app can read (use ChordPro, .txt, .pdf or .docx)');
+  return parseFile(file.name, decodeText(buf));
+}
+
+function ImportDialog({ files, close, open }) {
+  const [rows, setRows] = useState(null), [busy, setBusy] = useState(true), [dup, setDup] = useState('skip');
+  const pending = useRef([]);
+  const box = useRef();
+  useEffect(() => { box.current?.querySelector('button')?.focus(); }, []);
+  const run = async (list, mode) => {
+    setBusy(true);
+    const out = [];
+    const known = new Map(store.songs.map((s) => [dupKey(s), s]));
+    const taken = new Set(store.songs.map((s) => s.id));
+    for (const file of list) {
+      let songs;
+      try { songs = await readSongFile(file); } catch (e) { console.error(e); out.push({ file: file.name, status: 'error', error: e.message || 'could not read this file' }); continue; }
+      for (const p of songs) {
+        const key = dupKey(p), old = known.get(key);
+        if (old && mode === 'skip') { out.push({ file: file.name, title: p.title, status: 'skipped', id: old.id }); continue; }
+        if (old) {
+          const s = { ...old, title: p.title, artist: p.artist || '', credit: p.credit || '', key: p.key || old.key || '', body: p.body, tabs: p.own || Object.keys(p.tabs || {}).length ? (p.own ? (p.tabs || {}) : { ...old.tabs, ...p.tabs }) : old.tabs, ...(p.tuning ? { tuning: p.tuning } : {}), ...(p.own ? { intro: p.intro, style: p.style || old.style, favorite: !!p.favorite } : {}) };
+          store.save(s);
+          out.push({ file: file.name, title: p.title, status: 'overwritten', id: s.id, scanned: p.scanned });
+          continue;
+        }
+        const s = { id: slugId(p.title, taken), title: p.title, artist: p.artist || '', credit: p.credit || '', key: p.key || '', tuning: p.tuning || 'DGBE', tabs: p.tabs || {}, style: p.style ? clone(p.style) : clone(defaultStyle()), body: p.body, updatedAt: Date.now(), ...(p.intro ? { intro: p.intro } : {}), ...(p.favorite ? { favorite: true } : {}) };
+        store.save(s);
+        known.set(key, s);
+        out.push({ file: file.name, title: p.title, status: 'added', id: s.id, scanned: p.scanned });
+      }
+    }
+    setRows((r) => [...(r || []), ...out]);
+    setBusy(false);
+  };
+  useEffect(() => { if (files?.length) { pending.current = files; setRows(null); run(files, dup); } }, [files]);
+  if (!files) return null;
+  const count = (k) => (rows || []).filter((r) => r.status === k).length;
+  const label = { added: 'Added', overwritten: 'Replaced', skipped: 'Already there', error: 'Could not read' };
+  const first = (rows || []).find((r) => r.id && r.status !== 'skipped') || (rows || []).find((r) => r.id);
+  return (
+    <div class="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Import songs" ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && !busy) close(); }}>
+        <h2>Import songs</h2>
+        {busy && <p role="status">Reading {files.length} file{files.length === 1 ? '' : 's'}{'\u2026'}</p>}
+        {rows && <>
+          <p class="importsum" role="status">{count('added')} added, {count('overwritten')} replaced, {count('skipped')} already in the songbook, {count('error')} could not be read.</p>
+          <ul class="importlist">{rows.map((r, i) => <li key={i} class={'imp ' + r.status}>
+            <span class="impstat">{label[r.status]}</span>
+            <span class="imptitle">{r.title || r.file}{r.title && r.file !== r.title && <small> from {r.file}</small>}{r.scanned && <small> (scanned PDF: added a placeholder to type into)</small>}{r.error && <small> ({r.error})</small>}</span>
+          </li>)}</ul>
+          {count('skipped') > 0 && dup === 'skip' && <p class="hint">Songs already in the songbook (same title and artist) were left alone. <button class="link" onClick={() => { setDup('overwrite'); setRows(null); run(pending.current, 'overwrite'); }}>Import them again and replace the old copies</button></p>}
+        </>}
+        <div class="pair modalbtns">
+          {first && <button class="main" disabled={busy} onClick={() => { open(first.id); close(); }}>Open {first.title || 'the song'}</button>}
+          <button disabled={busy} onClick={close}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RunOwnCopy() {
+  return (
+    <div class="owncopy">
+      <b>Run your own copy</b>
+      <p>This songbook is free, open-source software. You can fork (copy) the repository and run your own Baritone Songbook on your own computer, shared with your own devices over your own Tailscale. Your own Grok Bot can set it up for you, and you can also do it yourself with Python 3; see the plain install steps in the README.</p>
+      <p><a href={REPO} target="_blank" rel="noopener noreferrer">Songbook repository on GitHub</a><br /><a href={GUIDE} target="_blank" rel="noopener noreferrer">Setup guide for a Grok Bot</a></p>
+      <p>To move your songs to your own copy, export each song as ChordPro (.cho) with the arrow beside Export PDF, then use Import in the new copy. For a whole collection, your Grok Bot can bulk-load it; the setup guide shows how.</p>
+      <p><b>Works without Grok Bot.</b> Once installed, the songbook runs on its own. It does not need Grok Bot, an account, or the internet.</p>
+    </div>
   );
 }
 
@@ -315,6 +412,19 @@ function App() {
   const pick = (x) => { setId(x); if (innerWidth < 1000) setLeft(false); };
   const toggleFav = (s) => store.save({ ...s, favorite: !s.favorite });
   const small = () => innerWidth < 1000;
+  const [imports, setImports] = useState(null), [own, setOwn] = useState(false), [drag, setDrag] = useState(false);
+  const fileInput = useRef();
+  const take = (list) => { const files = [...(list || [])]; if (files.length) setImports(files); };
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    const enter = (e) => { if (hasFiles(e)) { depth++; setDrag(true); } };
+    const over = (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
+    const leave = (e) => { if (hasFiles(e)) { depth = Math.max(0, depth - 1); if (!depth) setDrag(false); } };
+    const drop = (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; setDrag(false); take(e.dataTransfer.files); };
+    addEventListener('dragenter', enter); addEventListener('dragover', over); addEventListener('dragleave', leave); addEventListener('drop', drop);
+    return () => { removeEventListener('dragenter', enter); removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
+  }, []);
   return (
     <div class={'app' + (left ? ' has-left' : '') + (right ? ' has-right' : '')}>
       <header class="bar">
@@ -323,7 +433,11 @@ function App() {
         <button onClick={() => print()} disabled={!song}>Print</button>
         <button aria-pressed={right} onClick={() => { setRight(!right); if (small()) setLeft(false); }}>Editor</button>
       </header>
-      {left && <Picker songs={songs} id={song?.id} pick={pick} add={add} toggleFav={toggleFav}
+      <input ref={fileInput} type="file" multiple accept={ACCEPT} hidden aria-hidden="true" tabIndex={-1} onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
+      {drag && <div class="dropzone" aria-hidden="true"><div>Drop song files to import them<br /><small>ChordPro, text, PDF or Word (.docx), several at once</small></div></div>}
+      {imports && <ImportDialog files={imports} close={() => setImports(null)} open={(x) => { setId(x); if (small()) setLeft(false); }} />}
+      {own && <div class="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setOwn(false); }}><div class="modal" role="dialog" aria-modal="true" aria-label="Run your own copy" onKeyDown={(e) => { if (e.key === 'Escape') setOwn(false); }}><RunOwnCopy /><div class="pair modalbtns"><button onClick={() => setOwn(false)}>Close</button></div></div></div>}
+      {left && <Picker songs={songs} id={song?.id} pick={pick} add={add} toggleFav={toggleFav} importFiles={() => fileInput.current.click()} own={() => setOwn(true)}
         copy={() => make({ ...song, id: newId(), title: song.title + ' (copy)', favorite: false })}
         del={() => { if (confirm('Delete "' + song.title + '"?')) store.remove(song.id); }} />}
       {song ? <Preview song={song} toggleFav={toggleFav} /> : <main class="middle empty"><p>No songs yet.</p><button class="main" onClick={add}>New song</button></main>}

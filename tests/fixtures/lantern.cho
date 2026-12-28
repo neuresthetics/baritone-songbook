@@ -1,0 +1,19 @@
+{title: Lantern Song}
+{artist: Made Up}
+{composer: A. Person}
+{key: G}
+{capo: 2}
+{start_of_tab}
+D|--0--2--|
+G|--1-----|
+{end_of_tab}
+{comment: Verse 1}
+[G]Little [C]lantern [G]glowing
+# a comment line
+{soc}
+[C]Shine on [D]home
+{eoc}
+{new_song}
+{t: Second Tune}
+Am  F
+words here now

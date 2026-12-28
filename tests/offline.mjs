@@ -1,0 +1,60 @@
+// Standalone / offline proof. Run inside a network namespace with only loopback (tests/offline.sh does that).
+import { chromium } from 'playwright-core'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+const U = 'http://127.0.0.1:8780/', out = 'shots';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+const reqs = [], blocked = [], errs = [];
+// Belt and braces: besides the namespace having no network, refuse anything that is not the local server.
+await ctx.route('**/*', (route) => { const u = route.request().url(); if (u.startsWith(U) || u.startsWith('blob:') || u.startsWith('data:')) return route.continue(); blocked.push(u); return route.abort(); });
+const p = await ctx.newPage();
+p.on('request', (r) => reqs.push(r.url()));
+p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+p.on('dialog', (d) => d.accept());
+const ok = (n) => console.log('ok', n);
+await p.goto(U); await p.waitForSelector('.page'); await p.waitForFunction(() => document.querySelector('.status').textContent === 'Saved');
+ok('app loads and syncs with its local server');
+await p.click('.songs >> text=Amazing Grace'); await p.waitForTimeout(200);
+assert.match(await p.$eval('.page .title', (e) => e.textContent), /Amazing Grace/);
+assert.ok((await p.locator('.page .diagram').count()) >= 4);
+ok('song list, sheet and chord diagrams render');
+await p.click('text="Scroll"'); await p.waitForTimeout(600); await p.click('text="Pause"');
+await p.click('text="Next screen"'); await p.click('text="Top"');
+ok('auto-scroll and next screen');
+const dl = p.waitForEvent('download'); await p.click('button:text-is("Export PDF")'); const d = await dl;
+const pdfPath = out + '/offline-export.pdf'; await d.saveAs(pdfPath);
+assert.ok(fs.statSync(pdfPath).size > 5000);
+ok('Export PDF works offline (' + fs.statSync(pdfPath).size + ' bytes)');
+await p.click('[aria-label="More export options"]'); const dl2 = p.waitForEvent('download'); await p.click('[role=menuitem] >> text=ChordPro'); const d2 = await dl2;
+assert.match(d2.suggestedFilename(), /\.cho$/); ok('ChordPro export works offline');
+// edit and save
+await p.fill('.right label.field:has-text("Artist") input', 'Traditional'); await p.keyboard.press('End');
+await p.waitForFunction(() => document.querySelector('.status').textContent === 'Saved');
+ok('editor saves to the local server');
+// import: ChordPro, text, PDF with text, scanned PDF
+const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Import songs')]);
+await fc.setFiles(['tests/fixtures/lantern.cho', 'tests/fixtures/meta.txt', 'tests/fixtures/orchard.pdf', 'tests/fixtures/scanned-page.pdf', 'tests/fixtures/river.txt']);
+await p.waitForSelector('.importlist'); await p.waitForFunction(() => !document.querySelector('.modal [role=status]')?.textContent.startsWith('Reading'));
+const res = await p.$eval('.modal', (e) => e.innerText); console.log(res);
+assert.match(res, /0 could not be read/); assert.doesNotMatch(res, /Could not read/);
+await p.screenshot({ path: out + '/offline-import-results.png' });
+await p.click('.modal >> text=Close');
+await p.waitForFunction(() => document.querySelector('.status').textContent === 'Saved');
+ok('Import of ChordPro, text, PDF and scanned PDF works offline');
+await p.click('.songs >> text=Orchard Song'); await p.waitForTimeout(300);
+assert.match(await p.$eval('.page', (e) => e.textContent), /\[G\]Apples/);
+ok('imported PDF song shows its chords');
+await p.click('.left >> text=Run your own copy'); await p.waitForSelector('.modal .owncopy');
+await p.screenshot({ path: out + '/offline-run-your-own-copy.png' }); await p.click('.modal >> text=Close');
+ok('Run your own copy panel opens');
+// reload from cache/server
+await p.reload(); await p.waitForSelector('.page'); await p.waitForFunction(() => document.querySelector('.status').textContent === 'Saved');
+ok('reload works offline');
+const hosts = [...new Set(reqs.map((u) => new URL(u).host))];
+console.log('requests made:', reqs.length, 'hosts:', hosts.join(', '));
+console.log('pdf.js files loaded:', reqs.filter((u) => u.includes('/pdfjs/')).map((u) => new URL(u).pathname).join(', '));
+console.log('non-local requests attempted:', blocked.length, blocked.join(', '));
+console.log('page errors:', errs.length, errs.join(' | '));
+assert.deepEqual(hosts, ['127.0.0.1:8780']); assert.equal(blocked.length, 0); assert.equal(errs.length, 0);
+assert.ok(reqs.some((u) => u.includes('/pdfjs/pdf.min.mjs')));
+console.log('OFFLINE PROOF PASSED');
+await b.close();
