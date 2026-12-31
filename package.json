@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.jsx --bundle --minify --target=safari15 --jsx=automatic --jsx-import-source=preact --loader:.ttf=base64 --alias:html2canvas=./src/empty.js --alias:dompurify=./src/empty.js --alias:canvg=./src/empty.js --outfile=web/app.js && cp src/index.html src/style.css web/ && mkdir -p web/pdfjs && cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs web/pdfjs/ && cp node_modules/pdfjs-dist/LICENSE web/pdfjs/LICENSE.txt"
+    "build": "esbuild src/main.jsx --bundle --minify --target=safari15 --jsx=automatic --jsx-import-source=preact --loader:.ttf=base64 --alias:html2canvas=./src/empty.js --alias:dompurify=./src/empty.js --alias:canvg=./src/empty.js --outfile=web/app.js && cp src/index.html src/style.css src/scheme.js web/ && mkdir -p web/pdfjs && cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs web/pdfjs/ && cp node_modules/pdfjs-dist/LICENSE web/pdfjs/LICENSE.txt"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

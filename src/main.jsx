@@ -397,9 +397,49 @@ function RunOwnCopy() {
   );
 }
 
+const SCHEMES = [
+  { id: 'clean', label: 'Clean white', next: 'Easy viewing' },
+  { id: 'paper', label: 'Easy viewing', next: 'Dark mode' },
+  { id: 'dark', label: 'Dark mode', next: 'Clean white' },
+];
+const validScheme = (v) => (SCHEMES.some((x) => x.id === v) ? v : 'clean');
+
+function SchemeButton({ scheme, cycle }) {
+  const cur = SCHEMES.find((x) => x.id === scheme) || SCHEMES[0];
+  const tip = 'Color scheme: ' + cur.label + ' (click for ' + cur.next + ')';
+  return (
+    <button type="button" class="schemebtn" data-scheme={cur.id} aria-label={tip} title={tip} onClick={cycle}>
+      {cur.id === 'clean' && (
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+        </svg>
+      )}
+      {cur.id === 'paper' && (
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 6.5c2.8-1.2 6.2-1 9.5 1 3.3-2 6.7-2.2 9.5-1v11.8c-2.8-1.2-6.2-1-9.5 1-3.3-2-6.7-2.2-9.5-1z" />
+          <path d="M12 7.5v11.8" />
+        </svg>
+      )}
+      {cur.id === 'dark' && (
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.2 14.8A8.2 8.2 0 1 1 9.2 3.8a6.6 6.6 0 0 0 11 11z" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 function App() {
   const [, bump] = useState(0);
   const [id, setId] = usePref('current', 'amazing-grace');
+  const [rawScheme, setScheme] = usePref('scheme', 'clean');
+  const scheme = validScheme(rawScheme);
+  useLayoutEffect(() => { document.documentElement.dataset.scheme = scheme; }, [scheme]);
+  const cycleScheme = () => {
+    const i = SCHEMES.findIndex((x) => x.id === scheme);
+    setScheme(SCHEMES[(i + 1) % SCHEMES.length].id);
+  };
   const wide = innerWidth >= 1000 && !isTouch(); // tablets and phones open on the sheet alone
   const [left, setLeft] = useState(wide), [right, setRight] = useState(wide);
   useEffect(() => {
@@ -439,6 +479,7 @@ function App() {
         <strong>Baritone Songbook</strong><span class="status" role="status">{store.status}</span>
         <button onClick={() => print()} disabled={!song}>Print</button>
         <button aria-pressed={right} onClick={() => { setRight(!right); if (small()) setLeft(false); }}>Editor</button>
+        <SchemeButton scheme={scheme} cycle={cycleScheme} />
       </header>
       <input ref={fileInput} type="file" multiple accept={ACCEPT} hidden aria-hidden="true" tabIndex={-1} onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
       {drag && <div class="dropzone" aria-hidden="true"><div>Drop song files to import them<br /><small>ChordPro, text, PDF or Word (.docx), several at once</small></div></div>}

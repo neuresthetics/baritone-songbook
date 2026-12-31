@@ -13,7 +13,7 @@ DATA = Path(os.environ.get("SONGBOOK_DATA", HERE / "data"))
 SONGS, TRASH, SETTINGS = DATA / "songs", DATA / "trash", DATA / "settings.json"
 INBOX, IMPORTED = DATA / "inbox", DATA / "inbox" / "imported"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
-         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
+         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/scheme.js": ("scheme.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
          # pdf.js, bundled locally and loaded only when a PDF is imported
          "/pdfjs/pdf.min.mjs": ("pdfjs/pdf.min.mjs", "text/javascript; charset=utf-8"),
          "/pdfjs/pdf.worker.min.mjs": ("pdfjs/pdf.worker.min.mjs", "text/javascript; charset=utf-8"),
