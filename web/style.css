@@ -128,3 +128,67 @@ button.link{border:0;background:none;padding:2px 0;min-height:28px;color:var(--g
 .shortcuts .owncopy{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
 .shortcuts{width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 170px);overflow:auto}
 .modal .owncopy{font-size:14px}
+
+/* Wrappers preserve the desktop order and spacing. */
+.filtertoggle{display:none}
+.pickersearch,.pickeractions{display:contents}
+.count{line-height:1.1}
+
+/* The desktop picker is narrow, so stack the number and its label. */
+@media(min-width:1000px){
+.songrow .count{display:flex;flex-direction:column;align-items:center;min-width:38px;padding:2px 1px;border:0;background:none;font-size:11px}
+}
+
+@media screen and (max-width:999px){
+/* The drawer starts below the top bar and fills the remaining screen height. */
+.pane.left{
+ align-self:stretch;height:100vh;height:100dvh;max-height:calc(100% + env(safe-area-inset-bottom));
+ min-height:0;width:min(440px,100%);display:flex;flex-direction:column;gap:6px;overflow:hidden;
+ margin-bottom:calc(-1 * env(safe-area-inset-bottom));
+ margin-left:calc(-1 * env(safe-area-inset-left));
+ padding:8px 10px max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+}
+.pane.left>*{flex-shrink:0}
+.pane.left>h2{display:none}
+.pane.left>.pickersearch{display:flex;align-items:center;gap:6px}
+.pane.left .pickersearch input{flex:1;min-width:0;height:40px;padding:6px 10px}
+.pane.left .filtertoggle{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:40px;padding:4px 10px;font-size:14px;white-space:nowrap}
+.pane.left .filtertoggle.active{border-color:var(--go);color:var(--go);font-weight:600}
+.pane.left>.filters{display:none;flex:0 1 auto;min-height:0;max-height:40vh;max-height:40dvh;overflow:auto;padding:2px 0}
+.pane.left>.filters.expanded{display:grid}
+.pane.left>.songs{flex:1 1 0;min-height:0;overscroll-behavior:contain;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pane.left .songrow{min-height:44px;border-bottom:1px solid #e6ebe8;gap:3px}
+.pane.left .songrow:last-child{border-bottom:0}
+.pane.left .songs button.pick{min-height:43px;margin:0;padding:3px 6px;line-height:1.2;border-radius:4px}
+.pane.left .songs button.pick b,.pane.left .songs button.pick span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane.left .songs button.pick span{font-size:12px;line-height:1.2;margin-top:1px}
+.pane.left .songrow .count{min-width:62px;padding:2px 3px;border:0;background:none;font-size:12px;white-space:nowrap;text-align:right}
+.pane.left .songrow .heart{min-width:38px;min-height:42px;padding:2px}
+.pane.left>.pickeractions{display:flex;gap:6px;align-items:stretch}
+.pane.left .pickeractions>button,.pane.left .pickeractions>.pair{flex:1;min-width:0}
+.pane.left .pickeractions>.importbtn{flex:1.35}
+.pane.left .pickeractions .pair button{width:100%}
+.pane.left .pickeractions button{min-height:38px;padding:4px 6px;font-size:13px;white-space:nowrap}
+.pane.left>.drop{margin:0;font-size:11px;line-height:1.25}
+.pane.left>.ownlink{min-height:26px;margin-top:-4px}
+}
+@media screen and (max-width:599px){
+.pane.left{width:calc(100% + env(safe-area-inset-left) + env(safe-area-inset-right));padding-right:max(10px,env(safe-area-inset-right))}
+}
+@media screen and (max-width:999px) and (max-height:500px){
+.pane.left{
+ width:min(calc(600px + env(safe-area-inset-left)),calc(100% + env(safe-area-inset-left)));
+ gap:4px;padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom));
+}
+.pane.left .pickersearch input,.pane.left .filtertoggle{height:36px;min-height:36px}
+.pane.left>.filters.expanded{grid-template-columns:repeat(4,minmax(0,1fr));max-height:80px}
+.pane.left .filters .favfilter{grid-column:auto;padding:3px 4px;font-size:12px}
+.pane.left .filters select{padding:3px 2px;font-size:12px}
+.pane.left .songrow{min-height:38px}
+.pane.left .songs button.pick{display:flex;align-items:baseline;gap:8px;min-height:37px;padding-top:3px;padding-bottom:3px}
+.pane.left .songs button.pick b{flex:0 1 auto;max-width:75%}
+.pane.left .songs button.pick span{flex:1 1 0;min-width:0;margin:0}
+.pane.left .songrow .heart{min-height:36px}
+.pane.left .pickeractions button{min-height:34px}
+.pane.left>.ownlink{min-height:22px;padding:0;margin-top:-3px}
+}

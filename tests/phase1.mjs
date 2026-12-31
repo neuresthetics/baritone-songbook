@@ -17,7 +17,7 @@ const p = await ctx({ width: 1440, height: 900 });
 
 // 2. chord counts, key filter, max chords, sorting
 const badges = Object.fromEntries(await p.$$eval('.songs .songrow', (r) => r.map((x) => [x.querySelector('b').textContent, x.querySelector('.count').textContent])));
-assert.deepEqual(badges, { 'Amazing Grace': '6', 'Seven Chord Tune': '7', 'The Dance': '6', 'Three Chord Tune': '3' });
+assert.deepEqual(badges, { 'Amazing Grace': '6 chords', 'Seven Chord Tune': '7 chords', 'The Dance': '6 chords', 'Three Chord Tune': '3 chords' });
 assert.deepEqual(await titles(p), ['Amazing Grace', 'Seven Chord Tune', 'The Dance', 'Three Chord Tune']);
 await p.selectOption('[aria-label="Sort songs"]', 'artist'); assert.deepEqual(await titles(p), ['Seven Chord Tune', 'The Dance', 'Amazing Grace', 'Three Chord Tune']);
 await p.selectOption('[aria-label="Sort songs"]', 'chords'); assert.equal((await titles(p))[0], 'Three Chord Tune'); assert.equal((await titles(p)).at(-1), 'Seven Chord Tune');

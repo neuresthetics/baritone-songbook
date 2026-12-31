@@ -22,10 +22,12 @@ function Heart({ song, where, toggle }) {
   return <button class={'heart' + (on ? ' on' : '')} aria-pressed={on} aria-label={(on ? 'Remove ' : 'Add ') + (song.title || 'Untitled') + (on ? ' from favourites' : ' to favourites')} title={on ? 'Favourite' : 'Add to favourites'} onClick={(e) => { e.stopPropagation(); toggle(song); if (e.detail) e.currentTarget.blur(); }}>{on ? '\u2665' : '\u2661'}</button>;
 }
 
-function Picker({ songs, id, pick, add, copy, del, toggleFav, importFiles, own }) {
+function Picker({ songs, id, pick, add, del, toggleFav, importFiles, own }) {
   const [q, setQ] = useState('');
   const [key, setKey] = usePref('filterKey', ''), [max, setMax] = usePref('filterMax', ''), [sort, setSort] = usePref('sort', 'title');
   const [favOnly, setFavOnly] = usePref('favOnly', false);
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters = Number(!!key) + Number(!!max) + Number(!!favOnly);
   const keys = [...new Set(songs.map((s) => (s.key || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const counts = new Map(songs.map((s) => [s.id, uniqueChords(s)]));
   const needle = q.trim().toLowerCase();
@@ -43,8 +45,11 @@ function Picker({ songs, id, pick, add, copy, del, toggleFav, importFiles, own }
   return (
     <nav class="pane left" aria-label="Songs">
       <h2>Songs</h2>
-      <input type="search" placeholder="Find a song" aria-label="Find a song" value={q} onInput={(e) => setQ(e.target.value)} />
-      <div class="filters">
+      <div class="pickersearch">
+        <input type="search" placeholder="Find a song" aria-label="Find a song" value={q} onInput={(e) => setQ(e.target.value)} />
+        <button type="button" class={'filtertoggle' + (activeFilters ? ' active' : '')} aria-expanded={showFilters} aria-controls="song-filters" onClick={() => setShowFilters(!showFilters)}>{'Filters' + (activeFilters ? ' (' + activeFilters + ')' : '')}<span aria-hidden="true">{showFilters ? ' ▴' : ' ▾'}</span></button>
+      </div>
+      <div id="song-filters" class={'filters' + (showFilters ? ' expanded' : '')}>
         <select aria-label="Filter by key" value={key} onChange={(e) => setKey(e.target.value)}><option value="">All keys</option>{keys.map((k) => <option value={k}>Key of {k}</option>)}{songs.some((s) => !(s.key || '').trim()) && <option value="-">No key</option>}</select>
         <select aria-label="Maximum chords" value={max} onChange={(e) => setMax(e.target.value)}><option value="">Any chords</option>{[3, 4, 6, 8].map((n) => <option value={n}>{'\u2264 ' + n + ' chords'}</option>)}</select>
         <select aria-label="Sort songs" value={sort} onChange={(e) => setSort(e.target.value)}><option value="title">Sort: Title</option><option value="artist">Sort: Artist</option><option value="chords">Sort: Fewest chords</option><option value="updated">Sort: Recently updated</option></select>
@@ -53,14 +58,16 @@ function Picker({ songs, id, pick, add, copy, del, toggleFav, importFiles, own }
       <ul class="songs">
         {hit.map((s) => <li key={s.id} class="songrow">
           <button class={'pick' + (s.id === id ? ' on' : '')} aria-current={s.id === id ? 'true' : undefined} onClick={() => pick(s.id)}><b>{s.title || 'Untitled'}</b><span>{s.artist}</span></button>
-          <span class="count" title={counts.get(s.id) + ' different chords'} aria-label={counts.get(s.id) + ' different chords'}>{counts.get(s.id)}</span>
+          <span class="count" title={counts.get(s.id) + (counts.get(s.id) === 1 ? ' different chord' : ' different chords')} aria-label={counts.get(s.id) + (counts.get(s.id) === 1 ? ' different chord' : ' different chords')}><span>{counts.get(s.id)}</span> <span>{counts.get(s.id) === 1 ? 'chord' : 'chords'}</span></span>
           <Heart song={s} toggle={toggleFav} />
         </li>)}
         {!hit.length && <li class="hint">{songs.length ? (favOnly ? 'No favourites match.' : 'No match.') : 'No songs yet.'}</li>}
       </ul>
-      <button class="main" onClick={add}>New song</button>
-      <div class="pair"><button onClick={copy} disabled={!id}>Duplicate</button><button onClick={del} disabled={!id}>Delete</button></div>
-      <button class="importbtn" onClick={importFiles}>Import songs…</button>
+      <div class="pickeractions">
+        <button class="main" onClick={add}>New song</button>
+        <div class="pair"><button onClick={del} disabled={!id}>Delete</button></div>
+        <button class="importbtn" onClick={importFiles}>Import songs…</button>
+      </div>
       <p class="hint drop">Or drag ChordPro, text, PDF or Word files onto this list.</p>
       <button class="link ownlink" onClick={own}>Run your own copy</button>
     </nav>
@@ -438,7 +445,6 @@ function App() {
       {imports && <ImportDialog files={imports} close={() => setImports(null)} open={(x) => { setId(x); if (small()) setLeft(false); }} />}
       {own && <div class="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setOwn(false); }}><div class="modal" role="dialog" aria-modal="true" aria-label="Run your own copy" onKeyDown={(e) => { if (e.key === 'Escape') setOwn(false); }}><RunOwnCopy /><div class="pair modalbtns"><button onClick={() => setOwn(false)}>Close</button></div></div></div>}
       {left && <Picker songs={songs} id={song?.id} pick={pick} add={add} toggleFav={toggleFav} importFiles={() => fileInput.current.click()} own={() => setOwn(true)}
-        copy={() => make({ ...song, id: newId(), title: song.title + ' (copy)', favorite: false })}
         del={() => { if (confirm('Delete "' + song.title + '"?')) store.remove(song.id); }} />}
       {song ? <Preview song={song} toggleFav={toggleFav} /> : <main class="middle empty"><p>No songs yet.</p><button class="main" onClick={add}>New song</button></main>}
       {right && song && <Editor key={song.id} song={song} change={(p) => store.save({ ...song, ...p })} />}
